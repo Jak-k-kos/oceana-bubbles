@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Link to the Ship's Tools</title>
+    <style>
+      :root { color-scheme: light dark; font-family: Roboto, system-ui, sans-serif; font-size: 14px; }
+      body { margin: 0; padding: 12px; background: transparent; }
+      h1 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
+      p { margin: 6px 0; opacity: .85; }
+      select, button { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(128,128,128,.5); background: rgba(128,128,128,.12); color: inherit; }
+      select { width: 100%; box-sizing: border-box; }
+      .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+      button.primary { background: rgba(80,140,200,.35); }
+      .small { font-size: 12px; opacity: .75; }
+    </style>
+  </head>
+  <body>
+    <h1>Link to the Ship's Tools</h1>
+    <p id="now">Reading the token...</p>
+    <select id="pick"><option value="">Loading the ledger...</option></select>
+    <div class="row"><button class="primary" id="link">Link</button><button id="unlink">Unlink</button></div>
+    <p class="small">Hit points, temporary hit points and Armor Class follow the tools both ways. The maximum comes from the tools. One window in the room keeps them in step: the GM's, or when the GM is away, one player's window, chosen by the room itself.</p>
+    <p class="small">Ledger: <select id="ledger" style="width:auto"><option value="tools">the live tools</option><option value="tools-test">the playtest copy</option></select></p>
+    <script type="module" src="./link.ts"></script>
+  </body>
+</html>
