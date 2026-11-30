@@ -2,7 +2,7 @@
   "name": "Oceana Bubbles",
   "version": "1.9.13-oceana.1",
   "manifest_version": 2,
-  "author": "Seamus Finlayson (Stat Bubbles), fork for the Oceana campaign",
+  "author": "Seamus Finlayson, Oceana fork",
   "homepage_url": "https://github.com/Jak-k-kos/oceana-bubbles",
   "icon": "/oceana-bubbles/logo.png",
   "background_url": "/oceana-bubbles/src/background/background.html",
