@@ -1,0 +1,141 @@
+/* The tracker's background work, in every window. The GM's window keeps the fight: it takes the players'
+   rolls and "End my turn", answers Next from the Keeper's Screen, counts effects down each round, mirrors
+   the order to the tools, and tells the players whose turn it is. A player's window shows those pop-ups. */
+import OBR from "@owlbear-rodeo/sdk";
+import { getPluginId } from "../getPluginId";
+import menuIcon from "../menuIcon";
+import { COMBAT_KEY, CH, Combat, Row, fresh, advance, upNext, tickFoe, tickSheetFx, fmtInit, FOE_KEY } from "./combat";
+import { Feed, getCombat, setCombat, orderNow, tok, foeOf, linkOf, openPrompt, entFor, ledgerRoot } from "./fight";
+import { watch, read, write, putMany, logLine } from "./ledger";
+
+let prev: Combat = fresh(), feed: Feed | null = null, gm = false, lastReq = 0;
+
+export async function nextTurn() {
+  if (!feed) return;
+  const c = await getCombat(); if (!c.on) return;
+  const { all } = await orderNow(c, feed);
+  await setCombat(advance(c, all).c);
+}
+
+async function mirror(c: Combat) {
+  if (!feed) return;
+  const root = feed.root;
+  if (!c.on) { await putMany({ [`${root}/data/combat/on`]: false, [`${root}/data/combat/order`]: null, [`${root}/data/combat/round`]: null }).catch(() => { }); return; }
+  const { all } = await orderNow(c, feed);
+  const order = all.filter(r => r.kind === "wx" || !r.ent?.gone).map(r => ({ n: r.n, i: r.total == null ? null : Math.round(r.total), k: r.kind === "wx" ? "wx" : r.phase === "s" ? "ship" : "c", p: r.phase, cur: r.key === c.cur || null, held: r.ent?.held || null, down: r.skip && !r.ent?.held || null }));
+  await putMany({ [`${root}/data/combat/on`]: true, [`${root}/data/combat/round`]: c.round, [`${root}/data/combat/phase`]: c.phase, [`${root}/data/combat/order`]: order }).catch(e => console.error("[Oceana tracker] mirror", e));
+}
+
+async function announce(c: Combat) {
+  if (!feed || !c.cur) return;
+  const { all, items } = await orderNow(c, feed);
+  const row = all.find(r => r.key === c.cur); if (!row) return;
+  if (row.kind === "wx") { OBR.notification.show(`Count ${row.total}: ${row.n}. ${row.wx?.text || ""}`.slice(0, 240)); return; }
+  const it = items.get(row.key); if (!it || it.visible === false) return;      // a hidden token is never announced
+  const nx = upNext(c, all), nIt = nx && nx.kind === "ent" ? items.get(nx.key) : null;
+  const nextName = nx && nx.kind === "ent" && nIt && nIt.visible !== false ? nx.n : "";
+  if (row.fr || row.pl) OBR.broadcast.sendMessage(CH, { t: "turn", id: row.key, n: row.n, next: nextName, ship: row.phase === "s" }, { destination: "REMOTE" });
+}
+
+/* A new round: round-counted effects on PC sheets and on foes count down. */
+async function tickRound(c: Combat) {
+  if (!feed) return;
+  const root = feed.root, items = await OBR.scene.items.getItems(Object.keys(c.ents));
+  const notes: string[] = [];
+  for (const it of items) {
+    const l = linkOf(it);
+    if (l && l.kind === "pc") {
+      const path = `${root}/data/sheets/${l.id}`, s = await read(path); if (!s) continue;
+      const t = tickSheetFx(s.effects || {});
+      if (Object.keys(t.set).length) await write(path, t.set);
+      if (t.ended.length) notes.push(`${s.name}: ${t.ended.join(", ")} ended.`);
+      if (t.deadman) {
+        const people = (await read(`${root}/data/people`)) || {};
+        const pe = Object.entries(people).find(([, p]: any) => p && p.link && p.link.type === "pc" && p.link.id === l.id) as [string, any] | undefined;
+        if (pe) await write(`${root}/data/people/${pe[0]}`, { ex: Math.min(6, (Number(pe[1].ex) || 0) + 2) });
+        await write(path, { hp: Number(s.hp) || 0 });  // nudges the sheet; the fall itself is for the table
+        notes.push(`${s.name}'s Deadman's Draught ends: unconscious, and 2 levels of exhaustion.`);
+      }
+    }
+    const foe = foeOf(it);
+    if ((foe.fx || []).length) {
+      const r = tickFoe(foe, tok(it).hp);
+      await OBR.scene.items.updateItems([it.id], xs => { for (const x of xs) x.metadata[FOE_KEY] = r.foe; });
+      if (r.ended.length) notes.push(`${tok(it).name}: ${r.ended.join(", ")} ended${r.verdict ? `, and it ${r.verdict}` : ""}.`);
+    }
+  }
+  for (const n of notes) OBR.notification.show(n);
+}
+
+/* The fight is over: effects that only last for it end, on foes and on PC sheets. */
+async function endFight(p: Combat) {
+  if (!feed) return;
+  const root = feed.root, items = await OBR.scene.items.getItems(Object.keys(p.ents || {}));
+  for (const it of items) {
+    const f = foeOf(it); if ((f.fx || []).length || f.ds) await OBR.scene.items.updateItems([it.id], xs => { for (const x of xs) x.metadata[FOE_KEY] = { ...f, fx: [], ds: undefined }; });
+    const l = linkOf(it);
+    if (l && l.kind === "pc") {
+      const path = `${root}/data/sheets/${l.id}`, s = await read(path); if (!s) continue;
+      const u: Record<string, unknown> = {};
+      for (const [k, e] of Object.entries(s.effects || {})) if (e && /^\d+\s*rounds?$/i.test(String((e as any).until || ""))) u["effects/" + k] = null;
+      if (Object.keys(u).length) await write(path, u);
+    }
+  }
+  OBR.notification.show(`The fight is over after ${p.round} round${p.round === 1 ? "" : "s"}.`);
+  logLine(root, `The fight is over after ${p.round} round${p.round === 1 ? "" : "s"}.`);
+}
+async function becomeGM() {
+  if (gm) return; gm = true;
+  feed = new Feed(async () => { const c = await getCombat(); if (c.on) mirror(c); });
+  await feed.start();
+  prev = await getCombat();
+  watch(`${feed.root}/data/combat/req`, (v: any) => { const n = Number(v && v.next) || 0; if (lastReq && n > lastReq) nextTurn(); lastReq = Math.max(lastReq, n) || Date.now(); });
+  OBR.room.onMetadataChange(async m => {
+    const c = (m[COMBAT_KEY] as Combat) || fresh();
+    const p = prev; prev = c;
+    if (JSON.stringify(p) === JSON.stringify(c)) return;
+    if (c.on && c.round > p.round && p.on) await tickRound(c);
+    if (c.on && c.phase === "s" && p.phase !== "s") OBR.broadcast.sendMessage(CH, { t: "phase", phase: "s" }, { destination: "REMOTE" });
+    if (c.on && c.cur !== p.cur) await announce(c);
+    if (!c.on && p.on) { OBR.broadcast.sendMessage(CH, { t: "over" }, { destination: "REMOTE" }); await endFight(p); }
+    await mirror(c);
+  });
+}
+
+export default async function startTracker() {
+  OBR.broadcast.onMessage(CH, async ev => {
+    const d = ev.data as any; if (!d || !d.t) return;
+    const role = await OBR.player.getRole();
+    if (role === "GM" && !gm) return;
+    if (role === "GM") {
+      if (d.t === "rolled") { const c = await getCombat(); if (c.ents[d.id]) { c.ents[d.id].init = Number(d.v); await setCombat(c); OBR.notification.show(`${c.ents[d.id].n} rolls ${d.v} for initiative.`); } }
+      else if (d.t === "end") { const c = await getCombat(); if (c.cur === d.id) { await nextTurn(); if (feed) logLine(feed.root, `${d.by || "A player"} ended ${c.ents[d.id] ? c.ents[d.id].n + "'s" : "the"} turn.`, d.by || ""); } }
+      else if (d.t === "add" && d.id) { const c = await getCombat(); const [it] = await OBR.scene.items.getItems([d.id]); if (it && !c.ents[d.id]) { c.ents[d.id] = await entFor(it, await ledgerRoot()); if (d.v != null) c.ents[d.id].init = Number(d.v); await setCombat(c); } }
+      return;
+    }
+    if (d.t === "turn") openPrompt(`m=turn&id=${encodeURIComponent(d.id)}&n=${encodeURIComponent(d.n)}&next=${encodeURIComponent(d.next || "")}&ship=${d.ship ? 1 : ""}`, 170);
+    else if (d.t === "roll") openPrompt("m=roll", 300);
+    else if (d.t === "phase") OBR.notification.show("The Ship Phase begins.");
+    else if (d.t === "over") { OBR.notification.show("The fight is over."); OBR.popover.close(getPluginId("oceana-prompt")).catch(() => { }); }
+  });
+  const go = async () => {
+    if ((await OBR.player.getRole()) === "GM") { createMenus(); await becomeGM(); }
+  };
+  OBR.scene.onReadyChange(r => { if (r) go(); });
+  if (await OBR.scene.isReady()) go();
+  OBR.player.onChange(async p => { if (p.role === "GM") go(); });
+}
+
+function createMenus() {
+  OBR.contextMenu.create({
+    id: getPluginId("oceana-init"),
+    icons: [{ icon: menuIcon, label: "Initiative: add or take out", filter: { every: [{ key: "type", value: "IMAGE" }, { key: "layer", value: "CHARACTER", coordinator: "||" }, { key: "layer", value: "MOUNT" }], roles: ["GM"] } }],
+    async onClick(ctx) {
+      const c = await getCombat(), root = await ledgerRoot(); let added = 0, gone = 0;
+      for (const it of ctx.items) { if (c.ents[it.id]) { delete c.ents[it.id]; gone++; } else { c.ents[it.id] = await entFor(it, root); added++; } }
+      await setCombat(c);
+      OBR.notification.show([added ? `${added} added to initiative` : "", gone ? `${gone} taken out` : ""].filter(Boolean).join(", ") + ".");
+    },
+  });
+}
+export const initText = (r: Row) => fmtInit(r.total);

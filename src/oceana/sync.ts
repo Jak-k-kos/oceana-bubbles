@@ -10,6 +10,7 @@ import { LINK_KEY, LEDGER_KEY, Link, Stats, recordPath, statsFromRecord, updates
 import { watch, write } from "./ledger";
 
 const BUBBLES = getPluginId("metadata");
+const NAME = getPluginId("name");
 const last = new Map<string, Stats>();        // token id -> stats both sides last agreed on
 const tools = new Map<string, Stats | null>(); // record path -> stats as the tools hold them
 const watching = new Map<string, () => void>(); // record path -> unsubscribe
@@ -17,8 +18,9 @@ let root = "tools";
 
 const linkOf = (item: Item): Link | null => {
   const l = item.metadata[LINK_KEY] as Link | undefined;
-  return l && l.kind && l.id ? l : null;
+  return l && l.id && (l.kind === "pc" || l.kind === "card" || l.kind === "ship") ? l : null;   // enemy-deck tokens keep their own hit points
 };
+const names = new Map<string, string>();   // record path -> the name the tools give it
 const tokenStats = (item: Item): Stats => {
   const m = getPluginMetadata(item.metadata);
   return { hp: readNumberFromObject(m, HEALTH_METADATA_ID), max: readNumberFromObject(m, MAX_HEALTH_METADATA_ID), temp: readNumberFromObject(m, TEMP_HEALTH_METADATA_ID), ac: readNumberFromObject(m, ARMOR_CLASS_METADATA_ID) };
@@ -46,9 +48,12 @@ async function reconcile(item: Item) {
     if (Object.keys(u).length) { tools.set(path, { ...t, ...d.agreed, max: t.max }); await write(path, u).catch(e => console.error("[Oceana Bubbles] write", e)); }
   }
   if (d.toToken && !sameStats(tok, d.toToken)) await putOnToken(item.id, d.toToken);
+  // The token's name follows the character, card or ship it's linked to
+  const nm = names.get(path);
+  if (nm && (item.metadata[NAME] !== nm || item.name !== nm)) await OBR.scene.items.updateItems([item.id], xs => { for (const x of xs) { x.metadata[NAME] = nm; x.name = nm; } });
 }
 
-async function linkedItems() { return (await OBR.scene.items.getItems(it => isImage(it) && !!(it.metadata[LINK_KEY]))) as Item[]; }
+async function linkedItems() { return (await OBR.scene.items.getItems(it => isImage(it) && !!linkOf(it as Item))) as Item[]; }
 
 async function refreshWatches() {
   const items = await linkedItems();
@@ -58,6 +63,7 @@ async function refreshWatches() {
     const kind = (items.map(linkOf).find(l => l && recordPath(root, l) === p) as Link).kind;
     watching.set(p, watch(p, async rec => {
       tools.set(p, statsFromRecord(kind, rec));
+      if (rec && typeof rec.name === "string" && rec.name.trim()) names.set(p, rec.name.trim());
       for (const it of await linkedItems()) if (recordPath(root, linkOf(it)!) === p) await reconcile(it);
     }));
   }

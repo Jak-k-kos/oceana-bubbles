@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Initiative</title>
+    <style>
+      :root { color-scheme: light dark; font-family: Roboto, system-ui, sans-serif; font-size: 13px; }
+      body { margin: 0; padding: 10px; background: transparent; }
+      h1 { font-size: 15px; margin: 0; font-weight: 600; }
+      h2 { font-size: 12px; margin: 10px 0 4px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+      .bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+      .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+      button, input, select { font: inherit; color: inherit; }
+      button { padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(128,128,128,.45); background: rgba(128,128,128,.12); cursor: pointer; }
+      button.primary { background: rgba(80,140,200,.45); border-color: rgba(80,140,200,.7); }
+      button.tiny { padding: 1px 5px; font-size: 11px; }
+      button:disabled { opacity: .45; cursor: default; }
+      .row { display: grid; grid-template-columns: 44px 1fr auto; gap: 6px; align-items: center; padding: 4px 6px; border-radius: 7px; margin: 2px 0; border: 1px solid transparent; }
+      .row.cur { border-color: rgba(80,140,200,.8); background: rgba(80,140,200,.18); }
+      .row.skip { opacity: .5; }
+      .row.wx { background: rgba(128,128,128,.08); font-style: italic; }
+      .row input.init { width: 40px; padding: 2px 3px; border-radius: 5px; border: 1px solid rgba(128,128,128,.45); background: transparent; text-align: center; }
+      .name { cursor: pointer; overflow: hidden; }
+      .name b { font-weight: 600; }
+      .chips { font-size: 11px; opacity: .85; }
+      .chip { display: inline-block; padding: 0 5px; margin: 1px 2px 0 0; border-radius: 9px; border: 1px solid rgba(128,128,128,.5); }
+      .chip.bad { border-color: rgba(200,80,80,.8); }
+      .acts { display: flex; gap: 3px; flex-wrap: wrap; justify-content: flex-end; max-width: 150px; }
+      .note { font-size: 11px; opacity: .7; margin: 4px 0; }
+      .empty { opacity: .6; font-size: 12px; padding: 4px 6px; }
+    </style>
+  </head>
+  <body>
+    <div class="top"><h1 id="title">Initiative</h1><span id="round" class="note"></span></div>
+    <div class="bar" id="bar"></div>
+    <div id="list"></div>
+    <p class="note">Rows the players may edit follow the bubbles: a token whose stats are hidden from players is yours alone. Linking a token to the Enemy Deck hides it. Weather comes from the environment notes in play on the Keeper's Screen.</p>
+    <script type="module" src="./tracker.ts"></script>
+  </body>
+</html>

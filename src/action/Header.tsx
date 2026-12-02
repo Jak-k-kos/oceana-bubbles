@@ -19,6 +19,7 @@ import { Patreon } from "@/components/icons/Patreon";
 import { QuestionMark } from "@/components/icons/QuestionMark";
 import { History } from "@/components/icons/History";
 import { Bug } from "@/components/icons/bug";
+import { openTracker } from "@/oceana/fight";
 
 export default function Header({
   appState,
@@ -62,6 +63,14 @@ export default function Header({
               </SelectGroup>
             </SelectContent>
           </Select>
+          <Button
+            variant={"outline"}
+            className="shrink-0 px-2"
+            title="The initiative tracker"
+            onClick={() => openTracker()}
+          >
+            Initiative
+          </Button>
           <Button
             size={"icon"}
             variant={"outline"}

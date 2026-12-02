@@ -1,12 +1,12 @@
 {
   "name": "Oceana Bubbles",
-  "version": "1.9.13-oceana.1",
+  "version": "1.9.13-oceana.2",
   "manifest_version": 2,
   "author": "Seamus Finlayson, Oceana fork",
   "homepage_url": "https://github.com/Jak-k-kos/oceana-bubbles",
   "icon": "/oceana-bubbles/logo.png",
   "background_url": "/oceana-bubbles/src/background/background.html",
-  "description": "Stat Bubbles for D&D, with hit points, temporary hit points and Armor Class kept in step with the Ship's Tools.",
+  "description": "Stat Bubbles for D&D, kept in step with the Ship's Tools, with an initiative tracker for both phases of a fight at sea.",
   "action": {
     "title": "Oceana Bubbles",
     "icon": "/oceana-bubbles/status.svg",

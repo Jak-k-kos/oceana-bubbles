@@ -28,6 +28,7 @@ import {
   writeNameToSelectedItem,
 } from "@/metadataHelpers/nameHelpers";
 import getGlobalSettings from "@/background/getGlobalSettings";
+import { INIT_KEY, COMBAT_KEY, CH, Combat, d20 } from "@/oceana/combat";
 
 export default function StatsMenuApp({
   initialToken,
@@ -225,10 +226,40 @@ export default function StatsMenuApp({
     </div>
   );
 
+  // Oceana fork: the token's initiative bonus, and a roll that goes straight into the tracker
+  const initBonus = typeof token.item.metadata[INIT_KEY] === "number" ? (token.item.metadata[INIT_KEY] as number) : 0;
+  const [initText, setInitText] = useState(String(initBonus));
+  const [rolled, setRolled] = useState("");
+  async function rollInit() {
+    const v = d20() + (parseInt(initText) || 0), id = token.item.id;
+    setRolled(String(v));
+    const c = (await OBR.room.getMetadata())[COMBAT_KEY] as Combat | undefined;
+    if (role === "GM") {
+      const cc: Combat = c && c.ents ? c : { on: false, round: 0, phase: "c", cur: null, ents: {} };
+      if (cc.ents[id]) { cc.ents[id].init = v; await OBR.room.setMetadata({ [COMBAT_KEY]: cc }); }
+      else OBR.broadcast.sendMessage(CH, { t: "add", id, v }, { destination: "LOCAL" });
+    } else OBR.broadcast.sendMessage(CH, { t: "rolled", id, v }, { destination: "REMOTE" });
+    OBR.notification.show(`${tokenName || token.item.name}: ${v} for initiative.`);
+  }
+  const InitRow: JSX.Element = (
+    <div className="flex items-center justify-between gap-2 rounded-lg bg-mirage-950/[0.07] px-3 py-1 text-sm text-text-primary dark:bg-mirage-50/[0.07] dark:text-text-primary-dark">
+      <span className="text-2xs font-medium tracking-wider text-text-secondary dark:text-text-secondary-dark">INITIATIVE</span>
+      <input
+        className="w-12 rounded bg-transparent text-center outline-none ring-1 ring-mirage-950/20 dark:ring-mirage-50/20"
+        value={initText}
+        onChange={(e) => setInitText(e.target.value)}
+        onBlur={() => { const n = parseInt(initText) || 0; setInitText(String(n)); OBR.scene.items.updateItems([token.item.id], (xs) => { for (const x of xs) x.metadata[INIT_KEY] = n; }); }}
+        title="Initiative bonus"
+      />
+      <Button variant={"ghost"} className="h-7 px-2 text-sm" onClick={rollInit}>Roll{rolled ? `: ${rolled}` : ""}</Button>
+    </div>
+  );
+
   return (
     <div className="h-full space-y-2 overflow-hidden px-2 py-1">
       {nameTagsEnabled && NameField}
       {StatsMenu}
+      {InitRow}
       {role === "GM" && HideButton}
     </div>
   );

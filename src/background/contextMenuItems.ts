@@ -8,12 +8,13 @@ const NAME_HEIGHT = 40;
 const STATS_HEIGHT = 84;
 const HIDE_HEIGHT = 50;
 const BOTTOM_PADDING = 2;
+const INIT_HEIGHT = 40; // Oceana fork: the initiative bonus and its roll
 
 export default async function createContextMenuItems(
   settings: Settings,
   themeMode: "DARK" | "LIGHT",
 ) {
-  let menuHeight = STATS_HEIGHT + BOTTOM_PADDING;
+  let menuHeight = STATS_HEIGHT + BOTTOM_PADDING + INIT_HEIGHT;
   if (settings.nameTags) menuHeight += NAME_HEIGHT;
 
   createPlayerMenu(themeMode, menuHeight);

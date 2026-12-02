@@ -20,6 +20,8 @@ export default defineConfig({
         settings: resolve(__dirname, "src/settings/settings.html"),
         contextMenu: resolve(__dirname, "src/contextMenu/contextMenu.html"),
         oceanaLink: resolve(__dirname, "src/oceana/link.html"),
+        oceanaTracker: resolve(__dirname, "src/oceana/tracker.html"),
+        oceanaPrompt: resolve(__dirname, "src/oceana/prompt.html"),
       },
     },
   },

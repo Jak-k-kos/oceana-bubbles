@@ -21,6 +21,22 @@ It is for one campaign's table and is not published to the Owlbear Rodeo store.
   stats keep them. Because of that, **remove the store version of Stat Bubbles from the room**
   before adding this one, or every token will wear two sets of bubbles.
 
+## The initiative tracker (oceana.2)
+
+- `src/oceana/combat.ts` the plain rules (order, ties, phases, holding, surprise, draughts; tested as owl_combat_test.mjs),
+  `fight.ts` reading tokens and the tools, `trackerbg.ts` the background work, `tracker.html/.ts` the GM's window,
+  `prompt.html/.ts` the players' pop-ups. The fight is kept in the room's metadata (`com.oceana-tools/combat`).
+- Open it from the bubbles' action window: **Initiative** (GM only). Add tokens by right-click > Initiative: add or take
+  out, or **Add the map**. **Start the fight** puts every ship on the map into the Ship Phase and rolls for NPCs.
+- Players don't see the list. On a player's or friendly NPC's turn every player gets a pop-up with **End my turn**;
+  **Ask the players** pops up a roll for every token they may edit. Hidden tokens are never announced.
+- Weather rows come from the environment notes marked In play on the Keeper's Screen; ships' Command bonus comes from
+  their Ship Actions page, plus the Cmd buttons.
+- The order is mirrored to the tools (`data/combat`), and the Keeper's Screen's **Next** moves it (the GM's window must be open).
+- Tokens linked to **The Enemy Deck** take the card's HP, AC and initiative bonus, turn GM only, are numbered, and
+  carry the card's draughts (Drink on their row). Effects count down each round, on foes and on PC sheets.
+- Each token's bubbles menu has an **Initiative** bonus and a **Roll** that goes straight into the tracker.
+
 ## How the sync behaves
 
 - Right-click a token (GM) > **Link to the Ship's Tools**, and choose a character, a crew or

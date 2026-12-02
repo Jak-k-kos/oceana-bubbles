@@ -5,7 +5,7 @@
      ship  -> <root>/data/places/<id>     { hull, stats: { hullMax, ac } }   Hull Points for ships
    Hit points, temporary hit points and Armor Class go both ways. The maximum comes from the tools. */
 
-export type LinkKind = "pc" | "card" | "ship";
+export type LinkKind = "pc" | "card" | "ship" | "enemy";
 export interface Link { kind: LinkKind; id: string; name?: string }
 export interface Stats { hp: number; max: number; temp: number; ac: number }
 
@@ -58,7 +58,7 @@ export function decide(last: Stats | null, token: Stats, tools: Stats | null): D
 }
 
 export function linkLabel(l: Link) {
-  return `${l.kind === "pc" ? "Character" : l.kind === "card" ? "Crew card" : "Ship"}: ${l.name || l.id}`;
+  return `${l.kind === "pc" ? "Character" : l.kind === "card" ? "Crew card" : l.kind === "enemy" ? "The Enemy Deck" : "Ship"}: ${l.name || l.id}`;
 }
 
 /* One window in the room keeps the sync, so changes are written once.
