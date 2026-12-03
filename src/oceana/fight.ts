@@ -44,7 +44,7 @@ export class Feed {
   wx: Wx[] = []; cmdByPlace: Record<string, number> = {}; root = "tools"; offs: (() => void)[] = []; onChange: () => void;
   constructor(onChange: () => void) { this.onChange = onChange; }
   async start() {
-    this.stop(); this.root = await ledgerRoot();
+    this.stop(); this.root = await ledgerRoot(); this.wx = []; this.cmdByPlace = {};
     this.offs.push(watch(`${this.root}/data/screen/env`, (v: any) => {
       const out: Wx[] = [];
       for (const [id, e] of Object.entries(v || {})) {

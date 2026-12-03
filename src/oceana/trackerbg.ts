@@ -7,8 +7,9 @@ import menuIcon from "../menuIcon";
 import { COMBAT_KEY, CH, Combat, Row, fresh, advance, upNext, tickFoe, tickSheetFx, fmtInit, FOE_KEY } from "./combat";
 import { Feed, getCombat, setCombat, orderNow, tok, foeOf, linkOf, openPrompt, entFor, ledgerRoot } from "./fight";
 import { watch, read, write, putMany, logLine } from "./ledger";
+import { isWriter, LEDGER_KEY } from "./core";
 
-let prev: Combat = fresh(), feed: Feed | null = null, gm = false, lastReq = 0;
+let prev: Combat = fresh(), feed: Feed | null = null, gm = false, lastReq = 0, hooked = false, reqOff: (() => void) | null = null, ledger = "";
 
 export async function nextTurn() {
   if (!feed) return;
@@ -22,7 +23,11 @@ async function mirror(c: Combat) {
   const root = feed.root;
   if (!c.on) { await putMany({ [`${root}/data/combat/on`]: false, [`${root}/data/combat/order`]: null, [`${root}/data/combat/round`]: null }).catch(() => { }); return; }
   const { all } = await orderNow(c, feed);
-  const order = all.filter(r => r.kind === "wx" || !r.ent?.gone).map(r => ({ n: r.n, i: r.total == null ? null : Math.round(r.total), k: r.kind === "wx" ? "wx" : r.phase === "s" ? "ship" : "c", p: r.phase, cur: r.key === c.cur || null, held: r.ent?.held || null, down: r.skip && !r.ent?.held || null }));
+  const { items } = await orderNow(c, feed);
+  const order = all.filter(r => r.kind === "wx" || !r.ent?.gone).map(r => {
+    const it = r.kind === "ent" ? items.get(r.key) : undefined, t = it ? tok(it) : null, foe = t && t.link && (t.link.kind as string) === "enemy";
+    return { n: r.n, i: r.total == null ? null : Math.round(r.total), k: r.kind === "wx" ? "wx" : r.phase === "s" ? "ship" : "c", p: r.phase, cur: r.key === c.cur || null, held: r.ent?.held || null, down: r.skip && !r.ent?.held || null, card: foe ? t!.link!.id : null, hp: foe ? t!.hp : null, max: foe ? t!.max : null };
+  });
   await putMany({ [`${root}/data/combat/on`]: true, [`${root}/data/combat/round`]: c.round, [`${root}/data/combat/phase`]: c.phase, [`${root}/data/combat/order`]: order }).catch(e => console.error("[Oceana tracker] mirror", e));
 }
 
@@ -84,13 +89,39 @@ async function endFight(p: Combat) {
   OBR.notification.show(`The fight is over after ${p.round} round${p.round === 1 ? "" : "s"}.`);
   logLine(root, `The fight is over after ${p.round} round${p.round === 1 ? "" : "s"}.`);
 }
-async function becomeGM() {
-  if (gm) return; gm = true;
-  feed = new Feed(async () => { const c = await getCombat(); if (c.on) mirror(c); });
-  await feed.start();
-  prev = await getCombat();
-  watch(`${feed.root}/data/combat/req`, (v: any) => { const n = Number(v && v.next) || 0; if (lastReq && n > lastReq) nextTurn(); lastReq = Math.max(lastReq, n) || Date.now(); });
+/* Only one GM window keeps the fight, so nothing is announced, counted or mirrored twice:
+   the GM whose connection id sorts first (every window works out the same answer). */
+async function amKeeper() {
+  if ((await OBR.player.getRole()) !== "GM") return false;
+  const me = { id: await OBR.player.getConnectionId(), role: "GM" };
+  const others = (await OBR.party.getPlayers()).map(p => ({ id: p.connectionId, role: p.role }));
+  return isWriter(me, others);
+}
+async function startFeed() {
+  if (feed) feed.stop(); if (reqOff) { reqOff(); reqOff = null; }
+  feed = new Feed(async () => { const c = await getCombat(); if (c.on && gm) mirror(c); });
+  await feed.start(); ledger = feed.root; lastReq = 0;
+  reqOff = watch(`${feed.root}/data/combat/req`, (v: any) => { const n = Number(v && v.next) || 0; if (gm && lastReq && n > lastReq) nextTurn(); lastReq = Math.max(lastReq, n) || Date.now(); });
+}
+async function elect() {
+  if (!(await OBR.scene.isReady())) return;
+  const now = await amKeeper();
+  if (now === gm) return;
+  gm = now;
+  if (gm) { await startFeed(); prev = await getCombat(); await mirror(prev); }
+  else { if (feed) feed.stop(); feed = null; if (reqOff) { reqOff(); reqOff = null; } }
+}
+async function hook() {
+  if (hooked) return; hooked = true;
+  OBR.party.onChange(() => { elect(); });
+  // foes' hit points on the Keeper's Screen follow their tokens
+  let t: any = 0;
+  OBR.scene.items.onChange(() => { if (!gm) return; clearTimeout(t); t = setTimeout(async () => { const c = await getCombat(); if (c.on) mirror(c); }, 400); });
   OBR.room.onMetadataChange(async m => {
+    if (!gm) { prev = (m[COMBAT_KEY] as Combat) || fresh(); return; }
+    // the room moved to the other ledger (the live tools or the playtest copy): follow it
+    const want = m[LEDGER_KEY] === "tools-test" ? "tools-test" : "tools";
+    if (want !== ledger) await startFeed();
     const c = (m[COMBAT_KEY] as Combat) || fresh();
     const p = prev; prev = c;
     if (JSON.stringify(p) === JSON.stringify(c)) return;
@@ -101,12 +132,11 @@ async function becomeGM() {
     await mirror(c);
   });
 }
-
 export default async function startTracker() {
   OBR.broadcast.onMessage(CH, async ev => {
     const d = ev.data as any; if (!d || !d.t) return;
     const role = await OBR.player.getRole();
-    if (role === "GM" && !gm) return;
+    if (role === "GM" && !gm) return;   // another GM window keeps the fight
     if (role === "GM") {
       if (d.t === "rolled") { const c = await getCombat(); if (c.ents[d.id]) { c.ents[d.id].init = Number(d.v); await setCombat(c); OBR.notification.show(`${c.ents[d.id].n} rolls ${d.v} for initiative.`); } }
       else if (d.t === "end") { const c = await getCombat(); if (c.cur === d.id) { await nextTurn(); if (feed) logLine(feed.root, `${d.by || "A player"} ended ${c.ents[d.id] ? c.ents[d.id].n + "'s" : "the"} turn.`, d.by || ""); } }
@@ -119,14 +149,33 @@ export default async function startTracker() {
     else if (d.t === "over") { OBR.notification.show("The fight is over."); OBR.popover.close(getPluginId("oceana-prompt")).catch(() => { }); }
   });
   const go = async () => {
-    if ((await OBR.player.getRole()) === "GM") { createMenus(); await becomeGM(); }
+    if ((await OBR.player.getRole()) === "GM") createMenus();
+    await hook(); await elect();
   };
   OBR.scene.onReadyChange(r => { if (r) go(); });
   if (await OBR.scene.isReady()) go();
-  OBR.player.onChange(async p => { if (p.role === "GM") go(); });
+  OBR.player.onChange(() => { go(); });
 }
 
+const BUB = getPluginId("metadata");
+/* A token with stats in the bubbles goes into the Enemy Deck as a card, and stays dealt from it. */
+async function saveToDeck(items: any[]) {
+  const root = await ledgerRoot(); let n = 0;
+  for (const it of items) {
+    const t = tok(it), id = "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const card = { name: t.name || "Foe", kind: "creature", ac: t.ac || 10, hp: t.max || t.hp || 1, init: t.bon ?? 0, attacks: [], traits: [], carry: [], notes: "Saved from a token in Owlbear.", _rev: 1 };
+    await putMany({ [`${root}/data/enemies/${id}`]: card });
+    await OBR.scene.items.updateItems([it.id], xs => { for (const x of xs) { x.metadata["com.oceana-tools/link"] = { kind: "enemy", id, name: card.name }; x.metadata[FOE_KEY] = { card: id, carry: [], fx: [] }; const m = (x.metadata[BUB] || {}) as Record<string, unknown>; x.metadata[BUB] = { ...m, hide: true }; } });
+    n++;
+  }
+  OBR.notification.show(`${n} saved to the Enemy Deck. Fill in their actions on the site.`);
+}
 function createMenus() {
+  OBR.contextMenu.create({
+    id: getPluginId("oceana-deck"),
+    icons: [{ icon: menuIcon, label: "Save to the Enemy Deck", filter: { every: [{ key: "type", value: "IMAGE" }, { key: "layer", value: "CHARACTER", coordinator: "||" }, { key: "layer", value: "MOUNT" }], roles: ["GM"] } }],
+    onClick(ctx) { saveToDeck(ctx.items); },
+  });
   OBR.contextMenu.create({
     id: getPluginId("oceana-init"),
     icons: [{ icon: menuIcon, label: "Initiative: add or take out", filter: { every: [{ key: "type", value: "IMAGE" }, { key: "layer", value: "CHARACTER", coordinator: "||" }, { key: "layer", value: "MOUNT" }], roles: ["GM"] } }],

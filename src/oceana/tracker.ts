@@ -36,7 +36,7 @@ function rowHtml(c: Combat, r: Row, it?: Item) {
   for (const x of foe.fx || []) chips.push(`<span class="chip" title="${esc(x.text)}">${esc(x.n)}: ${x.left} rd</span>`);
   if (!e.pl) chips.push(`<span class="chip">GM only</span>`);
   if (t && it && it.visible === false) chips.push(`<span class="chip">hidden</span>`);
-  if (e.ship) chips.push(`<span class="chip">init ${sgn(e.bon)}${e.cmd ? `, Command ${sgn(e.cmd)}` : ""}</span>`);
+  if (e.ship) { const add = (r.total ?? 0) - (e.init ?? 0); chips.push(`<span class="chip">init ${sgn(e.bon)}${add ? `, Command ${sgn(Math.round(add))}: acts on ${fmtInit(r.total)}` : ""}</span>`); }
   const carry = (foe.carry || []).filter(x => x.n > 0).map(x => `<button class="tiny" data-drink="${esc(x.name)}" title="${esc(x.text)}">Drink ${esc(x.name)} (${x.n})</button>`).join("");
   const ds = fightingOn(foe) && t && t.hp <= 0 ? `<button class="tiny" data-ds="f">+fail</button><button class="tiny" data-ds="s">+pass</button>` : "";
   return `<div class="row${cur ? " cur" : ""}${r.skip ? " skip" : ""}" data-id="${esc(e.id)}">
@@ -102,7 +102,7 @@ async function addShips() {
 OBR.onReady(async () => {
   if ((await OBR.player.getRole()) !== "GM") { $("list").innerHTML = `<p class="note">The tracker is the GM's.</p>`; return; }
   feed = new Feed(draw); await feed.start();
-  OBR.room.onMetadataChange(() => draw());
+  OBR.room.onMetadataChange(async m => { const want = m["com.oceana-tools/ledger"] === "tools-test" ? "tools-test" : "tools"; if (want !== feed.root) await feed.start(); draw(); });
   OBR.scene.items.onChange(() => draw());
   draw();
 });
