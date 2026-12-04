@@ -82,6 +82,6 @@ export async function openTracker() {
   await OBR.popover.open({ id: TRACKER_ID, url: `${import.meta.env.BASE_URL}src/oceana/tracker.html`, width: 380, height: 620, anchorReference: "POSITION", anchorPosition: { left: w - 16, top: 70 }, anchorOrigin: { horizontal: "RIGHT", vertical: "TOP" }, transformOrigin: { horizontal: "RIGHT", vertical: "TOP" }, disableClickAway: true });
 }
 export async function openPrompt(q: string, height = 220) {
-  const w = await OBR.viewport.getWidth();
-  await OBR.popover.open({ id: PROMPT_ID, url: `${import.meta.env.BASE_URL}src/oceana/prompt.html?${q}`, width: 320, height, anchorReference: "POSITION", anchorPosition: { left: w / 2, top: 80 }, anchorOrigin: { horizontal: "CENTER", vertical: "TOP" }, transformOrigin: { horizontal: "CENTER", vertical: "TOP" }, disableClickAway: true });
+  const w = await OBR.viewport.getWidth(), h = await OBR.viewport.getHeight();
+  await OBR.popover.open({ id: PROMPT_ID, url: `${import.meta.env.BASE_URL}src/oceana/prompt.html?${q}`, width: Math.min(440, w - 40), height: Math.max(180, Math.min(height, h - 140)), anchorReference: "POSITION", anchorPosition: { left: w / 2, top: 80 }, anchorOrigin: { horizontal: "CENTER", vertical: "TOP" }, transformOrigin: { horizontal: "CENTER", vertical: "TOP" }, disableClickAway: true });
 }

@@ -6,6 +6,7 @@ import { getPluginId } from "../getPluginId";
 import menuIcon from "../menuIcon";
 import { COMBAT_KEY, CH, Combat, Row, fresh, advance, upNext, tickFoe, tickSheetFx, fmtInit, FOE_KEY } from "./combat";
 import { Feed, getCombat, setCombat, orderNow, tok, foeOf, linkOf, openPrompt, entFor, ledgerRoot } from "./fight";
+import { startPresence, alive, onPresence } from "./presence";
 import { watch, read, write, putMany, logLine } from "./ledger";
 import { isWriter, LEDGER_KEY } from "./core";
 
@@ -94,7 +95,8 @@ async function endFight(p: Combat) {
 async function amKeeper() {
   if ((await OBR.player.getRole()) !== "GM") return false;
   const me = { id: await OBR.player.getConnectionId(), role: "GM" };
-  const others = (await OBR.party.getPlayers()).map(p => ({ id: p.connectionId, role: p.role }));
+  await startPresence();
+  const others = (await OBR.party.getPlayers()).filter(p => alive(p.connectionId)).map(p => ({ id: p.connectionId, role: p.role }));
   return isWriter(me, others);
 }
 async function startFeed() {
@@ -114,6 +116,7 @@ async function elect() {
 async function hook() {
   if (hooked) return; hooked = true;
   OBR.party.onChange(() => { elect(); });
+  onPresence(() => { elect(); });
   // foes' hit points on the Keeper's Screen follow their tokens
   let t: any = 0;
   OBR.scene.items.onChange(() => { if (!gm) return; clearTimeout(t); t = setTimeout(async () => { const c = await getCombat(); if (c.on) mirror(c); }, 400); });
@@ -143,8 +146,8 @@ export default async function startTracker() {
       else if (d.t === "add" && d.id) { const c = await getCombat(); const [it] = await OBR.scene.items.getItems([d.id]); if (it && !c.ents[d.id]) { c.ents[d.id] = await entFor(it, await ledgerRoot()); if (d.v != null) c.ents[d.id].init = Number(d.v); await setCombat(c); } }
       return;
     }
-    if (d.t === "turn") openPrompt(`m=turn&id=${encodeURIComponent(d.id)}&n=${encodeURIComponent(d.n)}&next=${encodeURIComponent(d.next || "")}&ship=${d.ship ? 1 : ""}`, 170);
-    else if (d.t === "roll") openPrompt("m=roll", 300);
+    if (d.t === "turn") openPrompt(`m=turn&id=${encodeURIComponent(d.id)}&n=${encodeURIComponent(d.n)}&next=${encodeURIComponent(d.next || "")}&ship=${d.ship ? 1 : ""}`, 200);
+    else if (d.t === "roll") { const c = await getCombat(), n = Object.values(c.ents || {}).filter(e => e && e.pl && !e.ship).length; openPrompt("m=roll", 150 + Math.max(1, n) * 52); }
     else if (d.t === "phase") OBR.notification.show("The Ship Phase begins.");
     else if (d.t === "over") { OBR.notification.show("The fight is over."); OBR.popover.close(getPluginId("oceana-prompt")).catch(() => { }); }
   });

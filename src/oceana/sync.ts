@@ -7,6 +7,7 @@ import menuIcon from "../menuIcon";
 import { getPluginMetadata, readNumberFromObject } from "../metadataHelpers/metadataHelpers";
 import { HEALTH_METADATA_ID, MAX_HEALTH_METADATA_ID, TEMP_HEALTH_METADATA_ID, ARMOR_CLASS_METADATA_ID } from "../metadataHelpers/itemMetadataIds";
 import { LINK_KEY, LEDGER_KEY, Link, Stats, recordPath, statsFromRecord, updatesFromStats, decide, sameStats, isWriter } from "./core";
+import { startPresence, alive, onPresence } from "./presence";
 import { watch, write } from "./ledger";
 
 const BUBBLES = getPluginId("metadata");
@@ -74,7 +75,8 @@ function stopAll() { for (const off of watching.values()) off(); watching.clear(
 let writer = false, hooked = false;
 async function amWriter() {
   const me = { id: await OBR.player.getConnectionId(), role: await OBR.player.getRole() };
-  const others = (await OBR.party.getPlayers()).map(p => ({ id: p.connectionId, role: p.role }));
+  await startPresence();
+  const others = (await OBR.party.getPlayers()).filter(p => alive(p.connectionId)).map(p => ({ id: p.connectionId, role: p.role }));
   return isWriter(me, others);
 }
 async function startWriting() {
@@ -97,6 +99,7 @@ export default async function startOceanaSync() {
     if (hooked) return;
     hooked = true;
     OBR.party.onChange(() => { elect(); });
+    onPresence(() => { elect(); });
     OBR.player.onChange(() => { elect(); });
     OBR.scene.items.onChange(async items => {
       if (!writer) return;
