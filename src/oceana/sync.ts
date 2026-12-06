@@ -9,7 +9,7 @@ import { HEALTH_METADATA_ID, MAX_HEALTH_METADATA_ID, TEMP_HEALTH_METADATA_ID, AR
 import { LINK_KEY, LEDGER_KEY, Link, Stats, recordPath, statsFromRecord, updatesFromStats, decide, sameStats, isWriter } from "./core";
 import { startPresence, alive, onPresence } from "./presence";
 import { watch, write } from "./ledger";
-import { startWeather, stopWeather, weatherItems, weatherScene, createBowMenu, PLACE_KEY } from "./weather";
+import { startWeather, stopWeather, weatherItems, weatherScene, createBowMenu, createAreaMenu, PLACE_KEY } from "./weather";
 
 const BUBBLES = getPluginId("metadata");
 const NAME = getPluginId("name");
@@ -96,7 +96,7 @@ async function elect() {
 
 export default async function startOceanaSync() {
   const go = async () => {
-    if ((await OBR.player.getRole()) === "GM") { createLinkMenu(); createBowMenu(); }
+    if ((await OBR.player.getRole()) === "GM") { createLinkMenu(); createBowMenu(); createAreaMenu(); }
     await elect();
     if (hooked) return;
     hooked = true;

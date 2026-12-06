@@ -112,6 +112,6 @@ OBR.onReady(async () => {
 /* Which ship or port this map shows, for the weather (the tools' Weather and Water card). */
 async function drawWx() {
   const root = await ledgerRoot(), pl = (await read(root + "/data/places")) || {}, cur = ((await OBR.scene.getMetadata())[PLACE_KEY] as string) || "";
-  $("wxpick").innerHTML = `This map's weather follows <select id="wxp"><option value="">wherever the party is</option>${Object.entries(pl).sort((a: any, b: any) => (a[1].order || 0) - (b[1].order || 0)).map(([k, v]: any) => `<option value="${esc(k)}" ${k === cur ? "selected" : ""}>${esc(v.name || k)}</option>`).join("")}</select>`;
+  $("wxpick").innerHTML = `Every ship on this map shares its weather. Also share it with <select id="wxp"><option value="">nowhere else (the party's place if no ship is here)</option>${Object.entries(pl).sort((a: any, b: any) => (a[1].order || 0) - (b[1].order || 0)).map(([k, v]: any) => `<option value="${esc(k)}" ${k === cur ? "selected" : ""}>${esc(v.name || k)}</option>`).join("")}</select>`;
   ($("wxp") as HTMLSelectElement).onchange = async e => { const v = (e.target as HTMLSelectElement).value; await OBR.scene.setMetadata({ [PLACE_KEY]: v || null }); };
 }
