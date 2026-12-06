@@ -8,11 +8,12 @@ const SPEED: Record<string, number> = { dead: 1, light: 2, medium: 3, heavy: 4 }
 const DENSITY: Record<string, number> = { light: 2, medium: 3, heavy: 4 };
 const TYPE: Record<string, string> = { rain: "RAIN", snow: "SNOW", cloud: "CLOUD" };
 
-/* The tools' weather as the extension's numbers. The wind "from the NE" moves the weather toward the SW. */
+/* The tools' weather as the extension's numbers. Both mean the same by a direction: the way the
+   weather blows, as the extension's arrows show it (N blows up the map). */
 export function toOwl(w: Wx): Owl | null {
   const type = TYPE[w.sky || "clear"]; if (!type) return null;
-  const from = VEC[w.dir || "N"] || VEC.N;
-  return { type, density: DENSITY[w.lvl || "light"] || 2, speed: SPEED[w.wind || "light"] || 2, direction: { x: -from.x, y: -from.y } };
+  const to = VEC[w.dir || "N"] || VEC.N;
+  return { type, density: DENSITY[w.lvl || "light"] || 2, speed: SPEED[w.wind || "light"] || 2, direction: { x: to.x, y: to.y } };
 }
 /* And back: the extension's numbers as the tools' words (only rain, snow and cloud mean anything to the tools). */
 export function fromOwl(o: Owl | null): Wx | null {
@@ -21,14 +22,14 @@ export function fromOwl(o: Owl | null): Wx | null {
   const d = Number(o.density ?? 3), s = Number(o.speed ?? 1);
   const lvl = d >= 4 ? "heavy" : d === 3 ? "medium" : "light";
   const wind = s >= 4 ? "heavy" : s === 3 ? "medium" : s === 2 ? "light" : "dead";
-  const v = o.direction || { x: -1, y: -1 }, ang = Math.atan2(-v.x, -v.y) * 180 / Math.PI;   // where it blows from, clockwise from north
+  const v = o.direction || { x: -1, y: -1 }, ang = Math.atan2(v.x, v.y) * 180 / Math.PI;   // the way it blows, clockwise from north
   const dir = DIRS[((Math.round(ang / 45) % 8) + 8) % 8];
   return { sky, lvl, wind, dir };
 }
 /* Running with the wind, against it, or across it: the bow's heading (clockwise from north) against
-   where the wind blows from. Within 45 degrees counts. */
+   the way the wind blows. Within 45 degrees counts. */
 export function facingOf(heading: number, dir: string): "with" | "against" | "across" {
-  const from = DIRS.indexOf(dir) * 45, toward = (from + 180) % 360;
+  const toward = DIRS.indexOf(dir) * 45, from = (toward + 180) % 360;
   const off = (a: number, b: number) => { const d = Math.abs(((a - b) % 360 + 360) % 360); return Math.min(d, 360 - d); };
   return off(heading, toward) <= 45 ? "with" : off(heading, from) <= 45 ? "against" : "across";
 }

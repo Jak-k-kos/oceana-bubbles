@@ -2,7 +2,7 @@
    The tools hold it per ship and port (data/places/{id}/wx: temp, sky, lvl, wind, dir); the Weather
    extension keeps it on each map or fog item it covers, under "rodeo.owlbear.weather/weather" as
    { type: "RAIN" | "SNOW" | "CLOUD" | ..., density: 1-4, speed: 1-4, direction: {x, y} }, where the
-   direction is the way the weather moves (NORTH is y: 1).
+   direction is the way the weather moves (NORTH is y: 1), and the tools say the same.
    This scene shows one place: the one the Keeper picks in the tracker, or else wherever the party is.
    Every weather area in the scene follows that place's weather, and a change made in Owlbear's weather
    menu goes back to the tools. A clear sky lifts the weather off the areas but remembers them, so the
