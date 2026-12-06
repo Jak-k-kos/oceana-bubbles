@@ -9,6 +9,12 @@ const q = new URLSearchParams(location.search);
 const close = () => OBR.popover.close(PROMPT_ID);
 
 OBR.onReady(async () => {
+  if (q.get("m") === "loot") {
+    const ns: string[] = JSON.parse(q.get("n") || "[]"), us: string[] = JSON.parse(q.get("u") || "[]");
+    $("body").innerHTML = `<h1>Loot!</h1>${ns.map((n, i) => `<p><a href="${esc(us[i])}" target="_blank" rel="noopener">${esc(n)}</a></p>`).join("")}<p class="small">There for the taking, in the Ship's Tools.</p><div class="bar"><button id="ok">Close</button></div>`;
+    $("ok").onclick = close;
+    return;
+  }
   if (q.get("m") === "turn") {
     const n = q.get("n") || "Someone", nx = q.get("next") || "";
     $("body").innerHTML = `<h1>${q.get("ship") ? "&#9875; " : ""}${esc(n)}'s turn</h1>${nx ? `<p>${esc(nx)} is up next.</p>` : ""}<div class="bar"><button class="primary" id="end">End my turn</button><button id="ok">Close</button></div><p class="small">Anyone can end the turn here; it shows in the log.</p>`;

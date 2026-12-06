@@ -3,6 +3,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import startBackground from "./statAttachments";
 import startOceanaSync from "../oceana/sync";
 import startTracker from "../oceana/trackerbg";
+import startLoot from "../oceana/loot";
 
 /**
  * This file represents the background script run when the plugin loads.
@@ -14,6 +15,7 @@ OBR.onReady(async () => {
   startBackground();
   startOceanaSync();
   startTracker();
+  startLoot();
 });
 
 function printVersionToConsole() {

@@ -9,6 +9,7 @@ import { HEALTH_METADATA_ID, MAX_HEALTH_METADATA_ID, TEMP_HEALTH_METADATA_ID, AR
 import { LINK_KEY, LEDGER_KEY, Link, Stats, recordPath, statsFromRecord, updatesFromStats, decide, sameStats, isWriter } from "./core";
 import { startPresence, alive, onPresence } from "./presence";
 import { watch, write } from "./ledger";
+import { startWeather, stopWeather, weatherItems, weatherScene, createBowMenu, PLACE_KEY } from "./weather";
 
 const BUBBLES = getPluginId("metadata");
 const NAME = getPluginId("name");
@@ -70,7 +71,7 @@ async function refreshWatches() {
   }
 }
 
-function stopAll() { for (const off of watching.values()) off(); watching.clear(); tools.clear(); last.clear(); }
+function stopAll() { for (const off of watching.values()) off(); watching.clear(); tools.clear(); last.clear(); stopWeather(); }
 
 let writer = false, hooked = false;
 async function amWriter() {
@@ -83,6 +84,7 @@ async function startWriting() {
   const meta = await OBR.room.getMetadata();
   root = meta[LEDGER_KEY] === "tools-test" ? "tools-test" : "tools";
   await refreshWatches();
+  await startWeather(root);
 }
 async function elect() {
   if (!(await OBR.scene.isReady())) return;
@@ -94,7 +96,7 @@ async function elect() {
 
 export default async function startOceanaSync() {
   const go = async () => {
-    if ((await OBR.player.getRole()) === "GM") createLinkMenu();
+    if ((await OBR.player.getRole()) === "GM") { createLinkMenu(); createBowMenu(); }
     await elect();
     if (hooked) return;
     hooked = true;
@@ -105,11 +107,13 @@ export default async function startOceanaSync() {
       if (!writer) return;
       await refreshWatches();
       for (const it of items) if (isImage(it) && linkOf(it)) await reconcile(it);
+      await weatherItems(items as Item[]);
     });
+    OBR.scene.onMetadataChange(async m => { if (writer && m[PLACE_KEY] !== undefined) await weatherScene(); });
     OBR.room.onMetadataChange(async m => {
       if (!writer) return;
       const r = m[LEDGER_KEY] === "tools-test" ? "tools-test" : "tools";
-      if (r !== root) { root = r; stopAll(); await refreshWatches(); }
+      if (r !== root) { root = r; stopAll(); await refreshWatches(); await startWeather(root); }
     });
   };
   OBR.scene.onReadyChange(ready => { if (ready) go(); else { writer = false; stopAll(); } });

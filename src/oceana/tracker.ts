@@ -3,6 +3,8 @@
 import OBR, { Item } from "@owlbear-rodeo/sdk";
 import { CH, Combat, Row, fresh, begin, advance, actNow, d20, sgn, fmtInit, phaseRows, drink, fightingOn, FOE_KEY, Foe } from "./combat";
 import { Feed, getCombat, setCombat, orderNow, tok, foeOf, entFor, ledgerRoot, isToken } from "./fight";
+import { read } from "./ledger";
+import { PLACE_KEY } from "./weather";
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
@@ -104,5 +106,12 @@ OBR.onReady(async () => {
   feed = new Feed(draw); await feed.start();
   OBR.room.onMetadataChange(async m => { const want = m["com.oceana-tools/ledger"] === "tools-test" ? "tools-test" : "tools"; if (want !== feed.root) await feed.start(); draw(); });
   OBR.scene.items.onChange(() => draw());
-  draw();
+  draw(); drawWx();
+  OBR.scene.onMetadataChange(() => drawWx());
 });
+/* Which ship or port this map shows, for the weather (the tools' Weather and Water card). */
+async function drawWx() {
+  const root = await ledgerRoot(), pl = (await read(root + "/data/places")) || {}, cur = ((await OBR.scene.getMetadata())[PLACE_KEY] as string) || "";
+  $("wxpick").innerHTML = `This map's weather follows <select id="wxp"><option value="">wherever the party is</option>${Object.entries(pl).sort((a: any, b: any) => (a[1].order || 0) - (b[1].order || 0)).map(([k, v]: any) => `<option value="${esc(k)}" ${k === cur ? "selected" : ""}>${esc(v.name || k)}</option>`).join("")}</select>`;
+  ($("wxp") as HTMLSelectElement).onchange = async e => { const v = (e.target as HTMLSelectElement).value; await OBR.scene.setMetadata({ [PLACE_KEY]: v || null }); };
+}
